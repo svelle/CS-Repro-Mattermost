@@ -145,10 +145,10 @@ Config in DB has intentionally not been enabled by default to allow you to edit 
     +      - MM_CONFIG=postgres://mmuser:mmuser_password@cs-repro-postgres:5432/mattermost?sslmode=disable&connect_timeout=10&binary_parameters=yes
     ```
 
-3. Move the config to the DB
+3. Move the config to the DB using `mmctl` from your host machine:
 
     ```bash
-    docker exec -it cs-repro-mattermost mmctl config migrate ./config/config.json "postgres://mmuser:mmuser_password@cs-repro-postgres:5432/mattermost?sslmode=disable&connect_timeout=10&binary_parameters=yes" --local
+    mmctl config migrate ./config/config.json "postgres://mmuser:mmuser_password@cs-repro-postgres:5432/mattermost?sslmode=disable&connect_timeout=10&binary_parameters=yes"
     ```
 
 4. Restart Mattermost with a force stop / start to pickup the new env vars
@@ -160,10 +160,24 @@ Config in DB has intentionally not been enabled by default to allow you to edit 
 
 ### MMCTL
 
-To use `mmctl` it's already setup for local, just run the below docker command.
+Mattermost v11+ uses distroless container images without a shell, so `docker exec` commands won't work. Instead, install `mmctl` on your host machine and use the REST API:
 
 ```bash
-docker exec -it cs-repro-mattermost mmctl user list --local
+mmctl auth login http://localhost:8065 --name local --username sysadmin --password 'Testpassword123!'
+mmctl user list
+```
+
+Alternatively, use `curl` against the API directly:
+
+```bash
+# Login and capture the token
+TOKEN=$(curl -sf -X POST http://localhost:8065/api/v4/users/login \
+  -H "Content-Type: application/json" \
+  -d '{"login_id": "sysadmin", "password": "Testpassword123!"}' \
+  -D - 2>/dev/null | grep -i '^token:' | awk '{print $2}' | tr -d '\r')
+
+# Use the token for API calls
+curl -sf -H "Authorization: Bearer $TOKEN" http://localhost:8065/api/v4/users | jq
 ```
 
 ### Adding Postgres Read Replicas

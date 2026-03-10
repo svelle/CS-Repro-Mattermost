@@ -1,5 +1,5 @@
-.PHONY: stop start check_mattermost
-	
+.PHONY: stop start check-mattermost
+
 logs:
 	@echo "Following logs..."
 	@docker compose logs --follow
@@ -26,52 +26,52 @@ restore-keycloak:
 echo-logins:
 	@./scripts/general.sh logins
 
-run: 
+run:
 	@echo "Starting..."
 	@make restore-keycloak
 	@make run-core
 	@make setup-mattermost
 	@make echo-logins
-	@docker exec -it -u root cs-repro-mattermost /bin/bash update-ca-certificates
 
 run-core:
 	@echo "Starting the core services... hang in there."
-	@docker compose up -d postgres openldap prometheus grafana elasticsearch mattermost keycloak loki alloy
+	@docker compose up -d postgres openldap prometheus grafana elasticsearch mattermost keycloak-postgres keycloak loki alloy
 
 run-db-replicas:
 	@echo "Starting with replicas. Hang in there..."
 	@docker compose up -d postgres-replica-1 postgres-replica-2
-	@docker exec -it cs-repro-mattermost mmctl config patch /mattermost/config/replicaConfig.json --local
+	@./scripts/mattermost.sh patchConfig ./files/mattermost/replicaConfig.json
+	@docker restart cs-repro-mattermost
+	@make check-mattermost
 	@echo "Should be up and running. Go crazy."
 
-
-## Need a way to modify the 
 run-mm-replicas:
 	@echo "Starting Mattermost replicas. Hang in there..."
-	@docker exec -it cs-repro-mattermost mmctl config set ClusterSettings.Enable true --local
-	@docker compose down mattermost
+	@./scripts/mattermost.sh patchConfig ./files/mattermost/clusterConfig.json
+	@docker compose stop mattermost
 	@cp ./files/mattermost/defaultConfig.json ./volumes/mattermost_2/config
 	@cp ./files/mattermost/replicaConfig.json ./volumes/mattermost_2/config
 	@cp ./files/mattermost/rtcdConfig.json ./volumes/mattermost_2/config
 	@cp ./files/mattermost/samlCert.crt ./volumes/mattermost_2/config
-	@cp ./license.mattermost ./volumes/mattermost/mattermost_2/license.mattermost-enterprise
+	@cp ./license.mattermost ./volumes/mattermost_2/config/license.mattermost-enterprise
 	@docker compose up -d mattermost mattermost-2
-	@docker exec -it -u root cs-repro-mattermost-2 /bin/bash update-ca-certificates
+	@make check-mattermost
 	@echo "Should be up and running. Go crazy."
 
 run-rtcd:
 	@echo "Starting RTCD..."
 	@docker compose up -d mattermost-rtcd
-	@docker exec -it cs-repro-mattermost mmctl config patch /mattermost/config/rtcdConfig.json --local
-	@docker exec -it cs-repro-mattermost mmctl plugin disable com.mattermost.calls --local
-	@docker exec -it cs-repro-mattermost mmctl plugin enable com.mattermost.calls --local
+	@./scripts/mattermost.sh patchConfig ./files/mattermost/rtcdConfig.json
+	@docker restart cs-repro-mattermost
+	@make check-mattermost
+	@echo "RTCD is up. Calls plugin has been reconfigured."
 
 run-all: run run-db-replicas run-mm-replicas
 
 start:
 	@echo "Starting the existing deployment..."
 	@docker compose start
-	
+
 stop:
 	@echo "Stopping..."
 	@docker compose stop
@@ -124,12 +124,12 @@ delete-dockerfiles:
 
 delete-data: stop delete-dockerfiles
 
-nuke: 
+nuke:
 	@echo "Nuking Docker..."
 	@docker compose down --volumes --remove-orphans
 	@make delete-data
 
-nuke-rmi: 
+nuke-rmi:
 	@echo "Nuking Docker with images..."
 	@docker compose down --rmi all --volumes --remove-orphans
 	@make delete-data

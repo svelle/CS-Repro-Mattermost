@@ -6,6 +6,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 This repository contains a CS Repro Mattermost environment - a reproduction of a standard Mattermost customer production environment with preconfigured SAML, LDAP, Advanced Logging, Prometheus, Grafana, Elasticsearch, and read replicas. It is designed for testing and reproducing customer environments.
 
+### Important: Mattermost v11+ Compatibility
+
+Mattermost v11+ uses distroless container images with no shell. All setup is done from the host:
+- **Health checks**: `curl` to `http://localhost:8065/api/v4/system/ping`
+- **Config changes**: `jq` merges config patches into `config.json` on the host volume, then container is restarted
+- **User management**: Mattermost REST API via `curl` or host-installed `mmctl`
+- **No `docker exec` into the Mattermost container** - it won't work
+
 ## Environment Setup
 
 ### Prerequisites

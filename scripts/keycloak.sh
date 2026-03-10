@@ -1,44 +1,34 @@
 #!/bin/bash
 
-DIR="./volumes/keycloak"
+DIR="./volumes/keycloak-postgres-data"
 
 restore () {
   if [ -d "$DIR" ]; then
     echo ===========================================================
-    echo 
-    echo "'$DIR' found skipping keycloak setup"
+    echo
+    echo "'$DIR' found, skipping keycloak setup"
     echo
     echo ===========================================================
   else
     echo ===========================================================
-    echo 
-    echo "Warning: '$DIR' NOT found. Setting up from base"
+    echo
+    echo "Warning: '$DIR' NOT found. Keycloak will start fresh."
+    echo "You may need to configure the realm manually."
     echo
     echo ===========================================================
-    mkdir -p ./volumes/keycloak
-    tar -zxf ./files/keycloak/keycloakBackup.tar -C ./volumes/keycloak
   fi
 }
 
 backup () {
-  if [ -d "$DIR" ]; then
-    echo ===========================================================
-    echo 
-    echo "'$DIR' found backing up keycloak"
-    echo
-    echo ===========================================================
-
-    tar -zcf keycloakBackup.tar -C ./volumes/keycloak . 
-	  mv keycloakBackup.tar ./files/keycloak/keycloakBackup.tar
-
-  else
-    echo ===========================================================
-    echo 
-    echo "Warning: '$DIR' NOT found. Skipping backup"
-    echo
-    echo ===========================================================
-  fi
-  
+  echo ===========================================================
+  echo
+  echo "Keycloak now uses PostgreSQL for storage."
+  echo "To backup, use pg_dump against the keycloak-postgres container:"
+  echo "  docker exec cs-repro-keycloak-postgres pg_dump -U keycloak keycloak > keycloak_backup.sql"
+  echo "To restore:"
+  echo "  docker exec -i cs-repro-keycloak-postgres psql -U keycloak keycloak < keycloak_backup.sql"
+  echo
+  echo ===========================================================
 }
 
 "$@"
